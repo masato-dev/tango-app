@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>プログラミング単語帳</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Helvetica Neue', sans-serif;
+      background: #0d0d0d;
+      color: #f0f0f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 60px 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+    header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: #fff;
+    }
+    header p {
+      margin-top: 8px;
+      color: #555;
+      font-size: 14px;
+    }
+    .search-box {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      max-width: 560px;
+      margin-bottom: 40px;
+    }
+    input {
+      flex: 1;
+      padding: 14px 20px;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 16px;
+      outline: none;
+      transition: border 0.2s;
+    }
+    input:focus { border-color: #7c6af7; }
+    input::placeholder { color: #444; }
+    button {
+      padding: 14px 24px;
+      background: #7c6af7;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+      white-space: nowrap;
+    }
+    button:hover { background: #6a58e0; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .credits-bar {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 24px;
+    }
+    .credits-badge {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: #555;
+    }
+    .credits-badge span { color: #7c6af7; font-weight: 600; }
+    .loading {
+      color: #444;
+      font-size: 14px;
+      margin-bottom: 24px;
+      display: none;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      overflow: hidden;
+      display: none;
+    }
+    .card-header {
+      padding: 24px 28px 16px;
+      border-bottom: 1px solid #222;
+    }
+    .card-header h2 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .card-body { padding: 20px 28px 24px; }
+    .item {
+      margin-bottom: 20px;
+    }
+    .item:last-child { margin-bottom: 0; }
+    .item label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #555;
+      margin-bottom: 6px;
+    }
+    .item p {
+      font-size: 15px;
+      line-height: 1.7;
+      color: #ccc;
+    }
+    .divider {
+      height: 1px;
+      background: #222;
+      margin: 16px 0;
+    }
+    .saved-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f2318;
+      color: #3ecf8e;
+      border: 1px solid #1a3a28;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📚 プログラミング単語帳</h1>
+    <p>単語を入力するだけで意味を取得してNotionに自動保存</p>
+  </header>
+
+  <div class="credits-bar">
+    <div class="credits-badge">使用済み: <span id="used">...</span></div>
+  </div>
+
+  <div class="search-box">
+    <input type="text" id="wordInput" placeholder="例: argument, iterate, scope..." />
+    <button id="searchBtn" onclick="lookup()">調べる</button>
+  </div>
+
+  <div class="loading" id="loading">🔍 調べています...</div>
+
+  <div class="card" id="card">
+    <div class="card-header">
+      <h2 id="wordTitle"></h2>
+    </div>
+    <div class="card-body">
+      <div class="item">
+        <label>🔤 一般的な意味</label>
+        <p id="general"></p>
+      </div>
+      <div class="divider"></div>
+      <div class="item">
+        <label>💻 プログラミングの意味</label>
+        <p id="programming"></p>
+      </div>
+      <div class="divider"></div>
+      <div class="item">
+        <label>💡 覚え方のヒント</label>
+        <p id="hint"></p>
+      </div>
+      <div class="divider"></div>
+      <div class="saved-badge">✅ Notionに保存しました！</div>
+    </div>
+  </div>
+
+  <script>
+    // クレジット表示
+    fetch('/credits').then(r=>r.json()).then(d=>{
+      const used = d.data?.usage?.toFixed(4) ?? '0.0000';
+      document.getElementById('used').textContent = `$${used}`;
+    });
+
+    async function lookup() {
+      const word = document.getElementById('wordInput').value.trim();
+      if (!word) return;
+
+      document.getElementById('searchBtn').disabled = true;
+      document.getElementById('loading').style.display = 'block';
+      document.getElementById('card').style.display = 'none';
+
+      try {
+        const res = await fetch('/lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ word })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          document.getElementById('wordTitle').textContent = word;
+          document.getElementById('general').textContent = data.data.general;
+          document.getElementById('programming').textContent = data.data.programming;
+          document.getElementById('hint').textContent = data.data.hint;
+          document.getElementById('card').style.display = 'block';
+          // クレジット更新
+          fetch('/credits').then(r=>r.json()).then(d=>{
+            const used = d.data?.usage?.toFixed(4) ?? '0.0000';
+            document.getElementById('used').textContent = `$${used}`;
+          });
+        }
+      } catch(e) {
+        alert('エラーが発生しました');
+      }
+
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('searchBtn').disabled = false;
+    }
+
+    document.getElementById('wordInput').addEventListener('keypress', e => {
+      if (e.key === 'Enter') lookup();
+    });
+  </script>
+</body>
+</html>
